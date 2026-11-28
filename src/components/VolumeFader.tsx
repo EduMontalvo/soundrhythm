@@ -10,6 +10,8 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
+
+
   const calculateVolumeFromPointer = useCallback(
     (clientY: number) => {
       if (!trackRef.current) return;
@@ -19,9 +21,18 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
       const ratio = 1 - relativeY / rect.height;
       const clamped = Math.max(0, Math.min(1, Math.round(ratio * 100) / 100));
       onChange(clamped);
+      applyDeviceVolume(clamped);
     },
     [onChange]
   );
+
+  // Sync volume with HTMLAudioElement if present
+  const applyDeviceVolume = (vol: number) => {
+    const audio = document.querySelector('audio') as HTMLAudioElement | null;
+    if (audio) {
+      audio.volume = vol;
+    }
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -51,6 +62,7 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
     const delta = e.deltaY < 0 ? 0.05 : -0.05;
     const newVol = Math.max(0, Math.min(1, Math.round((volume + delta) * 100) / 100));
     onChange(newVol);
+    applyDeviceVolume(newVol);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -66,6 +78,7 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
       e.preventDefault();
       const newVol = Math.max(0, Math.min(1, Math.round((volume + delta) * 100) / 100));
       onChange(newVol);
+    applyDeviceVolume(newVol);
     }
   };
 
