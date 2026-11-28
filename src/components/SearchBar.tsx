@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState } from "react";
+import { normalizeString } from "../utils/normalizeString"
 import { TfiSearch } from "react-icons/tfi"
 import { useRadioStore } from "../stores/useRadioStore"
 
@@ -17,9 +18,10 @@ const SearchBar = () => {
                 setRadios(radiosBackup)
                 return
             }
+            const normalizedSearch = normalizeString(textSearch);
             const findRadio = radiosBackup.filter(radio =>
-                radio.name.toLowerCase().includes(textSearch.toLowerCase().trim())
-            )
+                normalizeString(radio.name).includes(normalizedSearch)
+            );
             setRadios(findRadio)
         }, 100)
 

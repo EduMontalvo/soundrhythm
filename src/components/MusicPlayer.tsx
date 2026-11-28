@@ -59,6 +59,10 @@ const MusicPlayer = () => {
         src: "",
         status: "idle",
     });
+    // Track whether the stream ever reached the "playing" state for the current station.
+    // If it did, an error is treated as a temporary drop (auto-retry) instead of a fatal
+    // failure that removes the station permanently from the list.
+    const hasEverPlayedRef = useRef(false);
 
     const stationList = radios.length > 0 ? radios : radiosBackUp;
     const currentSrc = pickRadio?.url_resolved ?? "";
@@ -80,6 +84,11 @@ const MusicPlayer = () => {
         audio.volume = volume;
         audio.muted = muted;
     }, [volume, muted]);
+
+    // Reset "has ever played" flag whenever the user picks a different station
+    useEffect(() => {
+        hasEverPlayedRef.current = false;
+    }, [pickRadio?.stationuuid]);
 
     // Control play / pause when station or playing flag changes
     useEffect(() => {
@@ -506,7 +515,12 @@ const MusicPlayer = () => {
                     if (currentSrc) setAudioState({ src: currentSrc, status: "loading" });
                 }}
                 onWaiting={() => {
-                    if (currentSrc) setAudioState({ src: currentSrc, status: "loading" });
+                    // Only show "loading" state if the stream hasn't played yet.
+                    // If it was already playing, a brief buffer stall is normal and
+                    // should NOT re-trigger the 10-second removal timeout.
+                    if (!hasEverPlayedRef.current && currentSrc) {
+                        setAudioState({ src: currentSrc, status: "loading" });
+                    }
                 }}
                 onCanPlay={() => {
                     if (currentSrc) {
@@ -517,6 +531,7 @@ const MusicPlayer = () => {
                     }
                 }}
                 onPlaying={() => {
+                    hasEverPlayedRef.current = true; // mark that this station successfully streamed
                     setRemovedNotice(null);
                     if (currentSrc) setAudioState({ src: currentSrc, status: "playing" });
                 }}
@@ -524,10 +539,24 @@ const MusicPlayer = () => {
                     if (currentSrc) setAudioState({ src: currentSrc, status: "paused" });
                 }}
                 onError={() => {
-                    if (hasStation) {
-                        handleUnavailableStation(pickRadio.stationuuid, pickRadio.name);
-                    } else if (currentSrc) {
+                    if (!hasStation) {
+                        if (currentSrc) setAudioState({ src: currentSrc, status: "error" });
+                        return;
+                    }
+                    if (hasEverPlayedRef.current) {
+                        // The stream was playing fine before — this is a temporary drop.
+                        // Auto-retry after a short delay instead of removing the station.
                         setAudioState({ src: currentSrc, status: "error" });
+                        window.setTimeout(() => {
+                            const audio = audioRef.current;
+                            if (!audio) return;
+                            audio.load();
+                            audio.play().catch(() => {});
+                            setAudioState({ src: currentSrc, status: "loading" });
+                        }, 3000); // wait 3 s before reconnecting
+                    } else {
+                        // The station never played — it is likely broken. Remove it.
+                        handleUnavailableStation(pickRadio.stationuuid, pickRadio.name);
                     }
                 }}
             />
