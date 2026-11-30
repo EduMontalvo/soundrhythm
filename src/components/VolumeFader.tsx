@@ -5,12 +5,30 @@ interface VolumeFaderProps {
   onChange: (volume: number) => void;
 }
 
+/**
+ * Syncs the fader volume with every <audio> element on the page.
+ * This is the closest a web app can get to controlling device volume —
+ * browsers don't expose system volume, but setting audio.volume
+ * directly controls playback loudness on the device.
+ */
+const applyAudioVolume = (vol: number) => {
+  document.querySelectorAll("audio").forEach((el) => {
+    (el as HTMLAudioElement).volume = vol;
+  });
+};
+
 const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
-
+  const setVolume = useCallback(
+    (vol: number) => {
+      onChange(vol);
+      applyAudioVolume(vol);
+    },
+    [onChange]
+  );
 
   const calculateVolumeFromPointer = useCallback(
     (clientY: number) => {
@@ -20,19 +38,10 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
       // top = 1 (100%), bottom = 0 (0%)
       const ratio = 1 - relativeY / rect.height;
       const clamped = Math.max(0, Math.min(1, Math.round(ratio * 100) / 100));
-      onChange(clamped);
-      applyDeviceVolume(clamped);
+      setVolume(clamped);
     },
-    [onChange]
+    [setVolume]
   );
-
-  // Sync volume with HTMLAudioElement if present
-  const applyDeviceVolume = (vol: number) => {
-    const audio = document.querySelector('audio') as HTMLAudioElement | null;
-    if (audio) {
-      audio.volume = vol;
-    }
-  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -61,8 +70,7 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.05 : -0.05;
     const newVol = Math.max(0, Math.min(1, Math.round((volume + delta) * 100) / 100));
-    onChange(newVol);
-    applyDeviceVolume(newVol);
+    setVolume(newVol);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -77,8 +85,7 @@ const VolumeFader: React.FC<VolumeFaderProps> = ({ volume, onChange }) => {
     if (delta !== 0) {
       e.preventDefault();
       const newVol = Math.max(0, Math.min(1, Math.round((volume + delta) * 100) / 100));
-      onChange(newVol);
-    applyDeviceVolume(newVol);
+      setVolume(newVol);
     }
   };
 
