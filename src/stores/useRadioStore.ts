@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import type { Radio } from '../schema/RadiosSchema'
-import { markStationUnavailable } from '../utils/FilterRadio'
 
 const FAVORITES_STORAGE_KEY = 'soundrhythm:favorite_radios'
 const THEME_STORAGE_KEY = 'soundrhythm:theme'
@@ -78,7 +77,6 @@ interface RadioStoreState {
     setRankingLocal: (radio: Radio) => void
     toggleFavorite: (stationuuid: string) => void
     toggleTheme: () => void
-    removeUnavailableRadio: (stationuuid: string) => void
 }
 
 export const useRadioStore = create<RadioStoreState>((set) => ({
@@ -113,26 +111,6 @@ export const useRadioStore = create<RadioStoreState>((set) => ({
             applyThemeClass(nextTheme)
             saveTheme(nextTheme)
             return { theme: nextTheme }
-        })
-    },
-    removeUnavailableRadio: (stationuuid) => {
-        markStationUnavailable(stationuuid)
-        set((state) => {
-            const isActive = state.radioplay?.stationuuid === stationuuid
-            const hasFavorite = state.favoriteIds.includes(stationuuid)
-            const nextFavorites = hasFavorite
-                ? state.favoriteIds.filter((id) => id !== stationuuid)
-                : state.favoriteIds
-            if (hasFavorite) {
-                saveFavoriteIds(nextFavorites)
-            }
-            return {
-                radios: state.radios.filter((r) => r.stationuuid !== stationuuid),
-                radiosBackUp: state.radiosBackUp.filter((r) => r.stationuuid !== stationuuid),
-                favoriteIds: nextFavorites,
-                radioplay: isActive ? ({} as Radio) : state.radioplay,
-                isPlaying: isActive ? false : state.isPlaying,
-            }
         })
     },
 }))

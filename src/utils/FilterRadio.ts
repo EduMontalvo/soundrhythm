@@ -1,40 +1,20 @@
 import type { Radio } from "../schema/RadiosSchema";
 
-const UNAVAILABLE_STORAGE_KEY = "soundrhythm:unavailable_radios";
+const LEGACY_UNAVAILABLE_STORAGE_KEY = "soundrhythm:unavailable_radios";
+let legacyCacheCleared = false;
 
-export const getUnavailableStationIds = (): Set<string> => {
-    if (typeof window === "undefined") return new Set();
+const clearLegacyUnavailableCache = (): void => {
+    if (legacyCacheCleared || typeof window === "undefined") return;
+    legacyCacheCleared = true;
     try {
-        const raw = window.localStorage.getItem(UNAVAILABLE_STORAGE_KEY);
-        if (!raw) return new Set();
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed)
-            ? new Set(parsed.filter((id): id is string => typeof id === "string"))
-            : new Set();
+        window.localStorage.removeItem(LEGACY_UNAVAILABLE_STORAGE_KEY);
     } catch {
-        return new Set();
+        // Ignore storage access errors
     }
 };
 
-export const markStationUnavailable = (stationuuid: string): void => {
-    if (!stationuuid || typeof window === "undefined") return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
-
-    try {
-        const ids = getUnavailableStationIds();
-        if (ids.has(stationuuid)) return;
-        ids.add(stationuuid);
-        window.localStorage.setItem(UNAVAILABLE_STORAGE_KEY, JSON.stringify(Array.from(ids)));
-    } catch {
-        // Ignore storage quota or privacy mode errors
-    }
-};
-
-export const isPlayableRadio = (
-    radio: Radio,
-    unavailableIds: Set<string> = getUnavailableStationIds()
-): boolean => {
-    if (!radio.stationuuid || unavailableIds.has(radio.stationuuid)) return false;
+export const isPlayableRadio = (radio: Radio): boolean => {
+    if (!radio.stationuuid) return false;
     if (radio.lastcheckok === 0) return false;
 
     const url = radio.url_resolved?.trim() ?? "";
@@ -56,12 +36,12 @@ export const isPlayableRadio = (
 };
 
 export const filterPlayableRadios = (radios: Radio[]): Radio[] => {
-    const unavailableIds = getUnavailableStationIds();
+    clearLegacyUnavailableCache();
     const seenIds = new Set<string>();
     const seenUrls = new Set<string>();
 
     return radios.filter((radio) => {
-        if (!isPlayableRadio(radio, unavailableIds)) return false;
+        if (!isPlayableRadio(radio)) return false;
         const normalizedUrl = radio.url_resolved.trim();
         if (seenIds.has(radio.stationuuid) || seenUrls.has(normalizedUrl)) {
             return false;
