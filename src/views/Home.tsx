@@ -10,8 +10,7 @@ const Home = () => {
     <div className="flex flex-col">
       <TurntablePlayer />
       <Slider slides={radioList} />
-      {/* Desktop / Tablet list – hidden on mobile */}
-      <div className="grow hidden md:block">
+      <div className="grow">
         <ListRadios />
       </div>
     </div>
